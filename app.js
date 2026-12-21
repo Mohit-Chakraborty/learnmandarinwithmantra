@@ -811,7 +811,8 @@
   let study = null;
   function renderLearn(cat) {
     const items = pool(cat, S.level);
-    study = { cat, items, i: 0, flipped: false };
+    // flipped = the meaning side is showing. Cards open on it and stay there until tapped.
+    study = { cat, items, i: 0, flipped: true };
     drawLearn();
   }
   function drawLearn() {
@@ -824,7 +825,7 @@
     <section class="page-head">
       <a class="back" href="#/">← Home</a>
       <h1>${c.name} <span class="zh-sub">${c.zh}</span></h1>
-      <p class="lede">${lv.name} · Tap the card to flip it. Use ← → keys or swipe.${canWrite(cat) ? " Tap the pen to practice writing." : ""}</p>
+      <p class="lede">${lv.name} · Each card shows its meaning first. Tap it to hide the meaning and test yourself. Use ← → keys or swipe.${canWrite(cat) ? " Tap the pen to practice writing." : ""}</p>
     </section>
     ${tips ? `<div class="tips">${tips.map((t) => `<div class="tip"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div>` : ""}
     <div class="study">
@@ -832,7 +833,7 @@
       <div class="flip ${flipped ? "flipped" : ""}" id="card" tabindex="0" role="button" aria-label="Flip card">
         <div class="face front">
           ${isNum ? `<div class="num-big">${it.en}</div>` : `<div class="card-hz ${sz(cat, it.hz)}">${esc(it.hz)}</div>`}
-          <div class="hint">tap to reveal</div>
+          <div class="hint">tap to show the meaning</div>
         </div>
         <div class="face rear">
           <div class="card-hz small ${sz(cat, it.hz)}">${hzHtml(cat, it)}</div>
@@ -846,7 +847,7 @@
         <button class="btn round" id="prev" ${i === 0 ? "disabled" : ""} aria-label="Previous">←</button>
         ${speakBtn(it.hz, "Hear it")}
         ${canWrite(cat) ? writeBtn(it.hz) : ""}
-        <button class="btn soft" id="flipBtn">${flipped ? "Show front" : "Reveal"}</button>
+        <button class="btn soft" id="flipBtn">${flipped ? "Test yourself" : "Show meaning"}</button>
         <button class="btn round" id="next" aria-label="Next">${i === items.length - 1 ? "✓" : "→"}</button>
       </div>
       <div class="dots">${items.map((_, k) => `<button class="dot ${k === i ? "on" : ""} ${k < i ? "seen" : ""}" data-go="${k}" aria-label="Card ${k + 1}"></button>`).join("")}</div>
@@ -868,7 +869,7 @@
     const flip = () => {
       study.flipped = !study.flipped;
       card.classList.toggle("flipped", study.flipped);
-      $("#flipBtn").textContent = study.flipped ? "Show front" : "Reveal";
+      $("#flipBtn").textContent = study.flipped ? "Test yourself" : "Show meaning";
       $(".study-end").classList.toggle("show", study.flipped && study.i === items.length - 1);
       if (study.flipped && tts.ok()) tts.say(it.hz);
     };
@@ -894,7 +895,7 @@
   }
   function go(k) {
     if (!study || k < 0 || k >= study.items.length) return;
-    withTransition(() => { study.i = k; study.flipped = false; drawLearn(); });
+    withTransition(() => { study.i = k; study.flipped = true; drawLearn(); });
   }
 
   /* ---------- Quiz ---------- */
