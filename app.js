@@ -345,6 +345,42 @@
       </div>`;
   }
 
+  /* ---------- Hero: 你好 written with a brush ---------- */
+  // Animated once per visit; after that (and with reduced motion) it is shown finished.
+  // Tapping it plays the sound (via data-say) and writes it again.
+  let heroPlayed = false;
+  const localStrokes = (c, onLoad, onError) => {
+    fetch("strokes/" + encodeURIComponent(c) + ".json")
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(onLoad).catch(onError);
+  };
+  function paintHero(replay) {
+    const box = $("#heroWrite");
+    if (!box || !window.HanziWriter) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animate = !reduce && (replay || !heroPlayed);
+    heroPlayed = true;
+    const size = window.innerWidth <= 760 ? 92 : 124;
+    box.querySelectorAll(".hw").forEach((el) => el.remove());
+    const writers = ["你", "好"].map((c) => {
+      const el = document.createElement("span");
+      el.className = "hw";
+      box.appendChild(el);
+      return HanziWriter.create(el, c, {
+        width: size, height: size, padding: 2, showOutline: false, showCharacter: !animate,
+        strokeColor: cssVar("--t3"), strokeAnimationSpeed: 1.7, delayBetweenStrokes: 70,
+        charDataLoader: localStrokes,
+        onLoadCharDataSuccess: () => box.classList.add("painted"),
+        onLoadCharDataError: () => box.classList.remove("painted")
+      });
+    });
+    if (animate) writers[0].animateCharacter({ onComplete: () => writers[1].animateCharacter() });
+    if (!box.dataset.bound) {
+      box.dataset.bound = "1";
+      box.addEventListener("click", () => paintHero(true));
+    }
+  }
+
   /* ---------- Home ---------- */
   function wordOfDay() {
     const all = [];
@@ -380,19 +416,41 @@
           <a class="btn ghost" href="#/tones">The 4 tones in 60 seconds</a>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <svg class="mountains" viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice">
-          <path d="M0 220 L0 150 Q60 80 110 130 Q150 60 210 120 Q260 40 320 110 Q360 80 400 120 L400 220Z" class="m1"/>
-          <path d="M0 220 L0 180 Q80 120 150 170 Q220 110 290 165 Q350 135 400 160 L400 220Z" class="m2"/>
+      <div class="hero-art">
+        <svg class="mountains" viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <defs>
+            <filter id="brushEdge" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.035 0.09" numOctaves="3" seed="7"/>
+              <feDisplacementMap in="SourceGraphic" scale="9"/>
+              <feGaussianBlur stdDeviation="0.6"/>
+            </filter>
+            <linearGradient id="inkFar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--ink);stop-opacity:.20"/><stop offset=".75" style="stop-color:var(--ink);stop-opacity:0"/>
+            </linearGradient>
+            <linearGradient id="inkNear" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--ink);stop-opacity:.42"/><stop offset=".85" style="stop-color:var(--ink);stop-opacity:.04"/>
+            </linearGradient>
+            <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--paper);stop-opacity:0"/><stop offset=".5" style="stop-color:var(--paper);stop-opacity:.85"/><stop offset="1" style="stop-color:var(--paper);stop-opacity:0"/>
+            </linearGradient>
+          </defs>
+          <g filter="url(#brushEdge)">
+            <path fill="url(#inkFar)" d="M-10 230 L-10 120 Q30 95 55 112 Q80 60 118 98 Q150 38 196 92 Q230 70 252 96 Q296 22 344 88 Q372 70 410 92 L410 230Z"/>
+            <path fill="url(#inkNear)" d="M-10 230 L-10 168 Q40 128 86 158 Q122 110 168 150 Q210 118 238 146 Q282 100 330 150 Q370 128 410 146 L410 230Z"/>
+          </g>
+          <rect x="0" y="128" width="400" height="42" fill="url(#mist)"/>
+          <path class="boat" d="M44 176 q12 5 26 0 M57 176 v-9" />
         </svg>
-        <div class="sun"></div>
-        <div class="hero-glyph"><span class="t3">你</span><span class="t3">好</span></div>
-        <div class="hero-py"><span class="t3">nǐ</span> <span class="t3">hǎo</span> · hello</div>
+        <div class="sun" aria-hidden="true"></div>
+        <button class="hero-glyph" id="heroWrite" data-say="你好" aria-label="Hear 你好 (nǐ hǎo, hello) and watch it written">
+          <span class="hero-fallback"><span class="t3">你</span><span class="t3">好</span></span>
+        </button>
+        <div class="hero-py" aria-hidden="true"><span class="t3">nǐ</span> <span class="t3">hǎo</span> · hello</div>
       </div>
     </section>
 
     <section class="block">
-      <div class="block-head">
+      <div class="block-head" data-zh="等级">
         <h2>Choose your level</h2>
         <p>You can switch at any time. Your progress is saved separately for each level.</p>
       </div>
@@ -408,7 +466,7 @@
     </section>
 
     <section class="block">
-      <div class="block-head">
+      <div class="block-head" data-zh="练习">
         <h2>What would you like to practice?</h2>
         <p>Study the cards first, then take a 10-question practice round. Level: <b>${lv.name}</b>.</p>
       </div>
@@ -507,6 +565,7 @@
       $("#potdCtl").innerHTML = potdSaveBtn(ph);
       toast(isSaved(ph) ? "Saved to My words." : "Removed from My words.");
     });
+    paintHero();
     const hl = $("#homeLookupInput");
     hl.addEventListener("focus", () => { loadDict().catch(() => {}); }, { once: true });
     $("#homeLookup").addEventListener("submit", (e) => {
@@ -577,7 +636,7 @@
           <div class="card-py">${pyHtml(cat, it.py)}</div>
           <div class="card-en">${isNum ? it.en : esc(it.en)}</div>
           ${it.note ? `<p class="card-note">${esc(it.note)}</p>` : ""}
-          ${!isNum ? `<div class="stars" title="Mastery">${[1, 2, 3].map((k) => `<i class="${m >= k ? "on" : ""}"></i>`).join("")}</div>` : ""}
+          ${!isNum ? masteryMark(m) : ""}
         </div>
       </div>
       <div class="study-ctl">
@@ -596,7 +655,7 @@
     <section class="block">
       <div class="block-head"><h2>All cards</h2></div>
       <div class="mini-grid">
-        ${items.map((x, k) => `<button class="mini ${k === i ? "on" : ""}" data-go="${k}">
+        ${items.map((x, k) => `<button class="mini ${k === i ? "on" : ""}" data-go="${k}">${!isNum && (S.mastery[mkey(cat, x.hz)] || 0) >= 3 ? `<span class="seal-mini" title="Mastered">熟</span>` : ""}
           <span class="mini-hz ${sz(cat, x.hz)}">${isNum ? x.en : hzHtml(cat, x)}</span>
           <span class="mini-en">${isNum ? esc(x.hz) : esc(x.en)}</span></button>`).join("")}
       </div>
@@ -624,6 +683,11 @@
       if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
       if (Math.abs(dx) > 50) { e.preventDefault(); go(study.i + (dx < 0 ? 1 : -1)); }
     });
+  }
+  // 熟 (shú) means "familiar, well known": the seal a learner earns after 3 correct answers.
+  function masteryMark(m) {
+    if (m >= 3) return `<span class="seal-mark" title="Mastered">熟</span>`;
+    return `<div class="stars" title="${m} of 3 correct answers to master">${[1, 2, 3].map((k) => `<i class="${m >= k ? "on" : ""}"></i>`).join("")}</div>`;
   }
   function go(k) {
     if (!study || k < 0 || k >= study.items.length) return;
@@ -1047,9 +1111,11 @@
     } else {
       quiz.combo = 0; quiz.missed.push(q.item);
     }
+    let newlyMastered = false;
     if (!SCORED.includes(q.cat)) {
       const key = mkey(q.cat, q.item.hz), cur = S.mastery[key] || 0;
       S.mastery[key] = ok ? Math.min(cur + 1, 5) : Math.max(cur - 1, 0);
+      newlyMastered = ok && cur < 3 && S.mastery[key] >= 3;
     }
     save(); renderHeader();
 
@@ -1058,7 +1124,7 @@
     const last = quiz.i === quiz.qs.length - 1;
     $("#fb").className = "feedback show " + (ok ? "good" : "bad");
     $("#fb").innerHTML = `
-      <div class="fb-head"><b>${msg}</b>${ok ? `<span class="xp-pop">+${gained} XP</span>` : ""}</div>
+      <div class="fb-head"><b>${msg}</b>${newlyMastered ? `<span class="fb-mastered"><span class="seal-stamp" aria-hidden="true">熟</span>Mastered!</span>` : ""}${ok ? `<span class="xp-pop">+${gained} XP</span>` : ""}</div>
       <div class="fb-card">
         <div class="fb-hz ${sz(q.cat, it.hz)}">${hzHtml(q.cat, it)}</div>
         <div class="fb-info">

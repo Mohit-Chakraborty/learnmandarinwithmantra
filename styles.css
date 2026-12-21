@@ -18,6 +18,8 @@
   --t5: #8b8178;
   --radius: 20px;
   --hz: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  /* Brush calligraphy, for decorative Chinese only. Lesson content keeps --hz so learners see standard shapes. */
+  --brush: "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", var(--hz);
   --display: "Fraunces", Georgia, serif;
   --ui: "DM Sans", system-ui, -apple-system, sans-serif;
   color-scheme: light;
@@ -43,10 +45,17 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; font-family: var(--ui); color: var(--ink); line-height: 1.55;
   background:
-    radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--red) 10%, transparent), transparent 60%),
-    radial-gradient(900px 500px at -10% 20%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 60%),
+    radial-gradient(900px 460px at 92% -8%, color-mix(in srgb, var(--red) 9%, transparent), transparent 62%),
+    radial-gradient(1000px 520px at -8% 12%, color-mix(in srgb, var(--ink) 6%, transparent), transparent 66%),
+    radial-gradient(800px 600px at 50% 110%, color-mix(in srgb, var(--gold) 9%, transparent), transparent 70%),
     var(--paper);
   min-height: 100vh; overflow-x: hidden;
+}
+/* Rice-paper grain over the page background (under the content). */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .025' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
 }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
@@ -64,7 +73,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
 .seal-logo {
-  font-family: var(--hz); font-weight: 700; color: #fffaf2; background: var(--red); border-radius: 12px;
+  font-family: var(--brush); font-weight: 400; color: #fffaf2; background: var(--red); border-radius: 12px;
   width: 46px; height: 46px; display: grid; place-items: center; font-size: 17px; letter-spacing: -1px;
   writing-mode: vertical-rl; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); transform: rotate(-4deg);
 }
@@ -81,7 +90,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .stat-lbl { color: var(--muted); font-size: 12px; }
 .stat-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-family: var(--hz); font-weight: 700; font-size: 15px; }
 .stat-ico.flame { background: color-mix(in srgb, var(--gold) 25%, transparent); color: var(--gold); }
-.stat-ico.seal { background: var(--red); color: #fffaf2; font-size: 12px; }
+.stat-ico.seal { background: var(--red); color: #fffaf2; font-size: 14px; font-family: var(--brush); font-weight: 400; }
+.stat-ico.flame { font-family: var(--brush); font-weight: 400; font-size: 18px; }
 .rank-body { display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: baseline; }
 .xpbar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 2px; width: 100px; }
 .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--red)); border-radius: 4px; transition: width .6s; }
@@ -124,14 +134,17 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 22%, var(--paper)) 0%, var(--paper) 70%);
 }
 .mountains { position: absolute; inset: auto 0 0 0; width: 100%; height: 70%; }
-.mountains .m1 { fill: color-mix(in srgb, var(--ink) 12%, transparent); }
-.mountains .m2 { fill: color-mix(in srgb, var(--ink) 20%, transparent); }
-.sun { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: var(--red); opacity: .85; right: 7%; top: 9%; }
+.mountains .boat { fill: none; stroke: var(--ink); stroke-opacity: .45; stroke-width: 2.2; stroke-linecap: round; }
+.sun { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, color-mix(in srgb, var(--red) 85%, white), var(--red) 70%); opacity: .82; right: 7%; top: 9%; filter: blur(.4px); }
 .hero-glyph {
   position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-family: var(--hz); font-weight: 700;
   font-size: 110px; line-height: 1; letter-spacing: 6px; animation: float 6s ease-in-out infinite;
 }
 .hero-glyph span { text-shadow: 0 4px 0 var(--card); }
+button.hero-glyph { background: none; border: 0; padding: 0; margin: 0 auto; width: fit-content; cursor: pointer; display: flex; justify-content: center; gap: 4px; color: inherit; }
+.hero-glyph .hw { display: block; filter: drop-shadow(0 4px 0 var(--card)); }
+.hero-glyph.painted .hero-fallback { display: none; }
+.hero-glyph:not(.painted) .hw { display: none; }
 .hero-py { position: absolute; bottom: 20px; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 18px; }
 @keyframes float { 50% { transform: translateY(-8px); } }
 
@@ -140,6 +153,15 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .block-head { margin-bottom: 18px; }
 .block-head h2 { font-size: clamp(24px, 3vw, 32px); }
 .block-head p { color: var(--muted); margin: 6px 0 0; }
+/* Vertical brush captions beside home sections, where there is room in the margin. */
+@media (min-width: 1240px) {
+  .block-head[data-zh] { position: relative; }
+  .block-head[data-zh]::before {
+    content: attr(data-zh); position: absolute; left: -66px; top: -6px; writing-mode: vertical-rl; white-space: nowrap;
+    font-family: var(--brush); font-size: 32px; letter-spacing: 8px; color: var(--red); opacity: .8;
+    padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--red) 35%, transparent);
+  }
+}
 
 .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .level {
@@ -151,7 +173,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .level-steps { display: flex; gap: 4px; margin-bottom: 6px; }
 .level-steps i { width: 22px; height: 6px; border-radius: 3px; background: var(--red); }
 .level-steps i.off { background: var(--line); }
-.level-zh { font-family: var(--hz); font-size: 30px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
+.level-zh { font-family: var(--brush); font-size: 32px; font-weight: 400; display: flex; align-items: baseline; gap: 8px; }
 .level-zh small { font-family: var(--ui); font-size: 13px; color: var(--muted); font-weight: 500; }
 .level-name { font-weight: 700; font-size: 18px; }
 .level-desc { color: var(--muted); font-size: 14px; }
@@ -171,7 +193,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .cat-tones { --accent: var(--t4); }
 .cat-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .cat-glyph {
-  font-family: var(--hz); font-size: 44px; font-weight: 700; line-height: 1; color: var(--accent);
+  font-family: var(--brush); font-size: 48px; font-weight: 400; line-height: 1; color: var(--accent);
   width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; position: relative;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
@@ -208,7 +230,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
   background: linear-gradient(135deg, var(--red-soft), color-mix(in srgb, var(--gold) 18%, var(--card)));
   border: 1px solid var(--line);
 }
-.guide-glyph { font-family: var(--hz); font-weight: 700; font-size: 54px; color: var(--red); writing-mode: vertical-rl; line-height: 1; }
+.guide-glyph { font-family: var(--brush); font-weight: 400; font-size: 58px; color: var(--red); writing-mode: vertical-rl; line-height: 1; }
 .guide-card h3 { font-size: 22px; }
 .guide-card p { margin: 8px 0 14px; }
 .guide-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -217,7 +239,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 /* ---------- Page heads ---------- */
 .page-head { margin: 20px 0 22px; }
 .page-head h1 { font-size: clamp(30px, 4vw, 44px); }
-.zh-sub { font-family: var(--hz); color: var(--red); font-size: .8em; margin-left: 6px; }
+.zh-sub { font-family: var(--brush); font-weight: 400; color: var(--red); font-size: .8em; margin-left: 6px; }
 .back { display: inline-block; text-decoration: none; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
 .back:hover { color: var(--red); }
 .center { text-align: center; margin-top: 28px; }
@@ -281,6 +303,18 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .stars { display: flex; gap: 6px; margin-top: 12px; }
 .stars i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
 .stars i.on { background: var(--gold); }
+/* The mastery seal: a red stamp with the character 熟 ("well known"). */
+.seal-mark, .seal-stamp, .seal-mini {
+  display: inline-grid; place-items: center; font-family: var(--brush); font-weight: 400; color: #fffaf2; line-height: 1;
+  background: var(--red); border-radius: 6px; box-shadow: inset 0 0 0 2px rgba(255,250,242,.55), inset 0 0 0 4px var(--red);
+  transform: rotate(-6deg);
+}
+.seal-mark { width: 46px; height: 46px; font-size: 30px; margin-top: 12px; animation: stamp .5s cubic-bezier(.2,1.6,.4,1) both; }
+.seal-mini { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; font-size: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,250,242,.6); }
+.mini { position: relative; }
+.fb-mastered { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--red); margin-left: auto; margin-right: 12px; }
+.seal-stamp { width: 34px; height: 34px; font-size: 22px; animation: stamp .55s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes stamp { 0% { transform: scale(2.4) rotate(-14deg); opacity: 0; } 60% { transform: scale(.92) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-6deg); } }
 .study-ctl { display: flex; gap: 10px; align-items: center; }
 .study-ctl .speak { width: 48px; height: 48px; }
 .dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 440px; }
@@ -379,7 +413,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
 .res-stars { display: flex; justify-content: center; gap: 8px; }
 .star { font-size: 54px; color: var(--line); animation: pop .5s both; }
 .star.on { color: var(--gold); }
-.res-zh { font-family: var(--hz); font-size: 40px; font-weight: 700; color: var(--red); }
+.res-zh { font-family: var(--brush); font-size: 52px; font-weight: 400; color: var(--red); }
 .res-card h1 { font-size: 36px; }
 .res-card .lede { margin-left: auto; margin-right: auto; }
 .res-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 24px auto 0; max-width: 480px; }
