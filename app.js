@@ -193,7 +193,16 @@
   }
 
   const speakerSvg = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>`;
-  const speakBtn = (text, label = "Listen") => `<button class="speak" data-say="${esc(text)}" aria-label="${label}" title="${label}">${speakerSvg}</button>`;
+  const speakBtn = (text, label = "Listen", key) => `<button class="speak" data-say="${esc(text)}" aria-label="${label}" title="${label}${key ? ` (${key.toUpperCase()})` : ""}"${key ? ` aria-keyshortcuts="${key}"` : ""}>${speakerSvg}</button>`;
+  // Study cards say their word when they appear. Moving on quickly cancels a word not yet spoken.
+  let sayTimer;
+  function autoSay(text) {
+    clearTimeout(sayTimer);
+    if (!tts.ok()) return;
+    sayTimer = setTimeout(() => {
+      if (study && study.items[study.i] && study.items[study.i].hz === text) tts.say(text);
+    }, 250);
+  }
 
   /* ---------- Writing practice (stroke order) ---------- */
   const penSvg = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`;
@@ -825,7 +834,7 @@
     <section class="page-head">
       <a class="back" href="#/">← Home</a>
       <h1>${c.name} <span class="zh-sub">${c.zh}</span></h1>
-      <p class="lede">${lv.name} · Each card shows its meaning first. Tap it to hide the meaning and test yourself. Use ← → keys or swipe.${canWrite(cat) ? " Tap the pen to practice writing." : ""}</p>
+      <p class="lede">${lv.name} · Each card shows its meaning and says its word. Press A to hear it again. Tap the card to hide the meaning and test yourself. Use ← → keys or swipe.${canWrite(cat) ? " Tap the pen to practice writing." : ""}</p>
     </section>
     ${tips ? `<div class="tips">${tips.map((t) => `<div class="tip"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div>` : ""}
     <div class="study">
@@ -845,7 +854,7 @@
       </div>
       <div class="study-ctl">
         <button class="btn round" id="prev" ${i === 0 ? "disabled" : ""} aria-label="Previous">←</button>
-        ${speakBtn(it.hz, "Hear it")}
+        ${speakBtn(it.hz, "Hear it", "a")}
         ${canWrite(cat) ? writeBtn(it.hz) : ""}
         <button class="btn soft" id="flipBtn">${flipped ? "Test yourself" : "Show meaning"}</button>
         <button class="btn round" id="next" aria-label="Next">${i === items.length - 1 ? "✓" : "→"}</button>
@@ -866,6 +875,7 @@
     </section>`;
 
     const card = $("#card");
+    if (flipped) autoSay(it.hz);
     const flip = () => {
       study.flipped = !study.flipped;
       card.classList.toggle("flipped", study.flipped);
@@ -940,7 +950,7 @@
       q.options = opts.map((o) => ({ html: `<span class="opt-py">${esc(o.py)}</span>`, correct: o === item }));
     } else {
       q.prompt = "Listen. Which one did you hear?";
-      q.big = `<button class="listen-big" data-say="${esc(item.hz)}">${speakerSvg}<span>Play again</span></button>`;
+      q.big = `<button class="listen-big" data-say="${esc(item.hz)}">${speakerSvg}<span>Play again (A)</span></button>`;
       q.autoplay = true;
       q.options = opts.map((o) => ({ html: `<span class="opt-hz ${sz(cat, o.hz)}">${esc(o.hz)}</span>`, correct: o === item }));
     }
@@ -965,7 +975,7 @@
       q.options = opts.map((o) => ({ html: `<span class="opt-num">${o.en}</span>`, correct: o.n === n }));
     } else {
       q.prompt = "Listen. Which number did you hear?";
-      q.big = `<button class="listen-big" data-say="${item.hz}">${speakerSvg}<span>Play again</span></button>`;
+      q.big = `<button class="listen-big" data-say="${item.hz}">${speakerSvg}<span>Play again (A)</span></button>`;
       q.autoplay = true;
       q.options = opts.map((o) => ({ html: `<span class="opt-num">${o.en}</span>`, correct: o.n === n }));
     }
@@ -1235,7 +1245,7 @@
     const one = pat.length === 1;
     if (kind === "listen") {
       q.prompt = one ? "Listen. Which tone do you hear?" : "Listen. Which tones do you hear?";
-      q.big = `<button class="listen-big" data-say="${esc(item.hz)}">${speakerSvg}<span>Play again</span></button>${hint}`;
+      q.big = `<button class="listen-big" data-say="${esc(item.hz)}">${speakerSvg}<span>Play again (A)</span></button>${hint}`;
       q.autoplay = true;
     } else {
       q.prompt = one ? "Which tone does this character have?" : "Which tones does this word have?";
@@ -1340,7 +1350,7 @@
       <div class="fb-card">
         <div class="fb-hz ${sz(q.cat, it.hz)}">${hzHtml(q.cat, it)}</div>
         <div class="fb-info">
-          <div class="fb-py">${pyHtml(q.cat, it.py)} ${speakBtn(it.hz)}${canWrite(q.cat) ? writeBtn(it.hz) : ""}</div>
+          <div class="fb-py">${pyHtml(q.cat, it.py)} ${speakBtn(it.hz, "Listen", "a")}${canWrite(q.cat) ? writeBtn(it.hz) : ""}</div>
           <div class="fb-en">${isNum ? it.en : esc(it.en)}</div>
           ${q.cat === "tones" ? `<div class="fb-note">Tones: ${patternHtml(tonesOf(it.py))}</div>` : ""}
           ${it.note ? `<div class="fb-note">${esc(it.note)}</div>` : ""}
@@ -1802,12 +1812,30 @@
     else signedInUser().reload().then(syncWithAccount).catch(() => {});
   });
 
+  function audioShortcutTarget() {
+    const route = location.hash;
+    if (route.startsWith("#/learn") && study) return study.items[study.i].hz;
+    if (route.startsWith("#/quiz") && quiz && quiz.qs[quiz.i]) {
+      const q = quiz.qs[quiz.i];
+      if (quiz.answered) return q.item.hz;
+      if (q.autoplay) return q.say; // listening questions
+      // Elsewhere the sound would give the answer away (e.g. "How is this pronounced?").
+      toast("Answer first, then press A to hear it.");
+    }
+    return null;
+  }
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (celebrateOpen()) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); closeMilestone(); } return; }
     if (writerOpen()) { if (e.key === "Escape") closeWriter(); return; }
     if (authPanelOpen()) { if (e.key === "Escape" && $("#authClose")) closeAuthPanel(); return; }
     if (e.key === "Escape" && $("#acctMenu")) { toggleAccountMenu(); return; }
+    // A plays the current word, except while typing.
+    if (e.key.toLowerCase() === "a" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) {
+      const text = audioShortcutTarget();
+      if (text) { e.preventDefault(); tts.say(text); }
+      return;
+    }
     const route = location.hash;
     if (route.startsWith("#/quiz") && quiz) {
       if (!quiz.answered && /^[1-4]$/.test(e.key)) { const k = +e.key - 1; if (k < quiz.qs[quiz.i]?.options.length) answer(k); }
@@ -1846,7 +1874,10 @@
   // Smooth page changes where the browser supports View Transitions.
   function withTransition(fn) {
     if (!document.startViewTransition || reducedMotion()) return fn();
-    document.startViewTransition(fn);
+    // A new transition (e.g. flicking through cards quickly) skips the running one; the page still updates.
+    const t = document.startViewTransition(fn);
+    t.ready.catch(() => {});
+    t.finished.catch(() => {});
   }
   window.addEventListener("hashchange", () => withTransition(route));
   route();
