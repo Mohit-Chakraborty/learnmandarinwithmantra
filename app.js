@@ -297,7 +297,7 @@
       onComplete: (d) => {
         if (w !== writer) return;
         const gained = d.totalMistakes <= 2 ? 5 : 2;
-        touchStreak(); S.xp += gained; save(); renderHeader();
+        touchStreak(); S.xp += gained; todayCounts().w++; checkGoals(); save(); renderHeader();
         const more = writerIdx < writerChars.length - 1;
         $("#wMsg").innerHTML = `<b>${d.totalMistakes === 0 ? "完美! Perfect!" : "写好了! Well done!"}</b> ${d.totalMistakes} mistake${d.totalMistakes === 1 ? "" : "s"} · +${gained} XP${more ? " · next character…" : ""}`;
         if (more) setTimeout(() => { if (w === writer && writerOpen()) loadWriterChar(writerIdx + 1); }, 1600);
@@ -380,6 +380,113 @@
       box.addEventListener("click", () => paintHero(true));
     }
   }
+
+  /* ---------- Journey path ---------- */
+  // The home page's lesson sets, in the order a beginner should meet them.
+  const PATH_ORDER = ["tones", "characters", "words", "numbers", "phrases"];
+  const DONE_AT = 80; // percent mastered (or best score) that completes a stop
+  function stopProgress(id) {
+    if (SCORED.includes(id)) {
+      const best = S.best[S.level + ":" + id];
+      return { pct: best || 0, label: best != null ? `Best score ${best}%` : "Not tried yet" };
+    }
+    const n = pool(id, S.level).length, m = masteredCount(id, S.level);
+    return { pct: Math.round((m / n) * 100), label: `${m} of ${n} mastered` };
+  }
+
+  // Daily goals: answer 10 questions, plus a second goal that alternates by day.
+  function todayCounts() {
+    const d = dayStr(new Date());
+    if (!S.day || S.day.d !== d) S.day = { d, q: 0, w: 0, t: 0, done: false };
+    return S.day;
+  }
+  function goals() {
+    const t = todayCounts();
+    const second = new Date().getDate() % 2 === 0
+      ? { label: "Write 3 characters", have: t.w, need: 3, href: "#/learn/characters" }
+      : { label: "Finish a tones round", have: t.t, need: 1, href: "#/quiz/tones" };
+    return [{ label: "Answer 10 questions", have: t.q, need: 10, href: "#/quiz/" + (PATH_ORDER.find((id) => stopProgress(id).pct < DONE_AT) || "characters") }, second]
+      .map((g) => ({ ...g, have: Math.min(g.have, g.need) }));
+  }
+  function checkGoals() {
+    const t = todayCounts();
+    if (t.done || !goals().every((g) => g.have >= g.need)) return;
+    t.done = true;
+    S.xp += 20;
+    setTimeout(() => toast("今日完成! Today's goals done: +20 XP bonus"), 900);
+  }
+
+  const doneSeal = `<span class="seal-mini stop-seal" title="Done">成</span>`;
+  function journeyHtml() {
+    const stops = PATH_ORDER.map((id) => { const p = stopProgress(id); return { c: catOf(id), ...p, done: p.pct >= DONE_AT }; });
+    const cur = stops.findIndex((x) => !x.done);
+    const overall = Math.round(stops.reduce((a, x) => a + Math.min(x.pct, 100), 0) / stops.length);
+    const g = goals(), gDone = g.every((x) => x.have >= x.need);
+    const lvIdx = LEVELS.findIndex((l) => l.id === S.level), next = LEVELS[lvIdx + 1];
+    return `
+    <div class="journey" id="journey" data-reached="${cur === -1 ? stops.length + 1 : cur + 1}">
+      <svg class="trail" aria-hidden="true"><path class="trail-ahead"/><path class="trail-walked"/></svg>
+      <ol class="stops">
+        <li class="stop stop-today ${gDone ? "done" : ""}">
+          <div class="node" aria-hidden="true"><span class="node-glyph">今</span>${gDone ? doneSeal : ""}</div>
+          <div class="stop-body">
+            <h3>Today</h3>
+            <ul class="goals">${g.map((x) => `<li class="${x.have >= x.need ? "met" : ""}"><a href="${x.href}"><span class="tick" aria-hidden="true"></span>${x.label}</a> <span class="goal-n">${x.have}/${x.need}</span></li>`).join("")}</ul>
+          </div>
+        </li>
+        ${stops.map((x, i) => `
+        <li class="stop cat-${x.c.id} ${x.done ? "done" : ""} ${i === cur ? "current" : ""}">
+          ${i === cur ? `<span class="flag">Next</span>` : ""}
+          <a class="node" href="#/learn/${x.c.id}" style="--p:${Math.min(x.pct, 100)}" aria-label="${x.c.name}: ${x.label}${x.done ? ", done" : ""}">
+            <span class="node-glyph">${x.c.zh}</span>${x.done ? doneSeal : ""}
+          </a>
+          <div class="stop-body">
+            <h3>${x.c.name}</h3>
+            <p class="stop-meta">${x.label}</p>
+            <div class="stop-ctl"><a class="btn soft sm" href="#/learn/${x.c.id}">Study</a><a class="btn primary sm" href="#/quiz/${x.c.id}">Practice</a></div>
+          </div>
+        </li>`).join("")}
+        <li class="stop stop-summit ${cur === -1 ? "done" : ""}">
+          <div class="node" aria-hidden="true"><span class="node-glyph">顶</span>${cur === -1 ? doneSeal : ""}</div>
+          <div class="stop-body">
+            <h3>${cur === -1 ? "Summit reached!" : "Summit"}</h3>
+            <p class="stop-meta">${cur === -1 ? `You finished the ${levelOf(S.level).name} path.` : `${overall}% of the way up`}</p>
+            ${cur === -1 && next ? `<button class="btn primary sm" data-level-up="${next.id}">Climb to ${next.name}</button>` : ""}
+            ${cur === -1 && !next ? `<p class="stop-meta">That's the top level. 了不起! (Amazing!)</p>` : ""}
+          </div>
+        </li>
+      </ol>
+    </div>`;
+  }
+
+  // Ink the trail through the stops' circles; the walked part (to the next stop) in red.
+  function smoothPath(pts) {
+    if (pts.length < 2) return "";
+    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+      const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+      d += ` C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+  function drawTrail() {
+    const wrap = $("#journey");
+    if (!wrap) return;
+    const box = wrap.getBoundingClientRect();
+    const pts = [...wrap.querySelectorAll(".node")].map((n) => {
+      const r = n.getBoundingClientRect();
+      return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+    });
+    const svg = wrap.querySelector(".trail");
+    svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    svg.querySelector(".trail-ahead").setAttribute("d", smoothPath(pts));
+    svg.querySelector(".trail-walked").setAttribute("d", smoothPath(pts.slice(0, +wrap.dataset.reached + 1)));
+  }
+  let trailTimer;
+  window.addEventListener("resize", () => { clearTimeout(trailTimer); trailTimer = setTimeout(drawTrail, 120); });
+  if (document.fonts) document.fonts.ready.then(drawTrail);
 
   /* ---------- Home ---------- */
   function wordOfDay() {
@@ -466,34 +573,11 @@
     </section>
 
     <section class="block">
-      <div class="block-head" data-zh="练习">
-        <h2>What would you like to practice?</h2>
-        <p>Study the cards first, then take a 10-question practice round. Level: <b>${lv.name}</b>.</p>
+      <div class="block-head" data-zh="山路">
+        <h2>Your path up the mountain</h2>
+        <p>Five stops at the <b>${lv.name}</b> level. Study each stop's cards, then practice until it earns its seal. Reach the summit to climb to the next level.</p>
       </div>
-      <div class="cats">
-        ${CATS.map((c) => {
-          const items = pool(c.id, S.level);
-          const best = S.best[S.level + ":" + c.id];
-          const scored = SCORED.includes(c.id);
-          const m = scored ? null : masteredCount(c.id, S.level);
-          const pct = scored ? (best || 0) : Math.round((m / items.length) * 100);
-          const label = scored ? (best != null ? `Best score ${best}%` : "Not tried yet") : `${m} / ${items.length} mastered`;
-          return `
-          <article class="cat cat-${c.id}">
-            <div class="cat-top">
-              <div class="cat-glyph">${c.zh}<small>${c.py}</small></div>
-              <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
-            </div>
-            <h3>${c.name}</h3>
-            <p>${c.blurb}</p>
-            <div class="cat-meta">${label}${best != null && !scored ? ` · best ${best}%` : ""}</div>
-            <div class="cat-actions">
-              <a class="btn soft" href="#/learn/${c.id}">Study</a>
-              <a class="btn primary" href="#/quiz/${c.id}">Practice</a>
-            </div>
-          </article>`;
-        }).join("")}
-      </div>
+      ${journeyHtml()}
     </section>
 
     <section class="block">
@@ -533,7 +617,7 @@
 
     <section class="block">
       <article class="panel journey">
-        <p class="eyebrow">Your journey</p>
+        <p class="eyebrow">Your progress</p>
         <div class="journey-grid">
           <div><b>${totalMastered()}</b><span>items mastered</span></div>
           <div><b>${S.answered}</b><span>questions answered</span></div>
@@ -566,6 +650,13 @@
       toast(isSaved(ph) ? "Saved to My words." : "Removed from My words.");
     });
     paintHero();
+    drawTrail();
+    const lu = $("[data-level-up]");
+    if (lu) lu.addEventListener("click", () => {
+      S.level = lu.dataset.levelUp; save(); renderHome();
+      toast(`Welcome to ${levelOf(S.level).name}. A new path starts here.`);
+      window.scrollTo({ top: $(".journey").offsetTop - 80, behavior: "smooth" });
+    });
     const hl = $("#homeLookupInput");
     hl.addEventListener("focus", () => { loadDict().catch(() => {}); }, { once: true });
     $("#homeLookup").addEventListener("submit", (e) => {
@@ -1103,6 +1194,8 @@
     });
     touchStreak();
     S.answered++;
+    todayCounts().q++;
+    checkGoals();
     let gained = 0;
     if (ok) {
       quiz.score++; quiz.combo++; quiz.bestCombo = Math.max(quiz.bestCombo, quiz.combo);
@@ -1151,6 +1244,7 @@
   }
 
   function drawResults() {
+    if (quiz.cat === "tones") { todayCounts().t++; checkGoals(); }
     const { score, qs, xp, missed, bestCombo, cat, level } = quiz;
     const pct = Math.round((score / qs.length) * 100);
     const bk = level + ":" + cat;
