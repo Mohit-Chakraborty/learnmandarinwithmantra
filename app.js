@@ -297,7 +297,9 @@
       onComplete: (d) => {
         if (w !== writer) return;
         const gained = d.totalMistakes <= 2 ? 5 : 2;
+        const beforeRank = rank(S.xp).zh;
         touchStreak(); S.xp += gained; todayCounts().w++; checkGoals(); save(); renderHeader();
+        checkRankUp(beforeRank);
         const more = writerIdx < writerChars.length - 1;
         $("#wMsg").innerHTML = `<b>${d.totalMistakes === 0 ? "完美! Perfect!" : "写好了! Well done!"}</b> ${d.totalMistakes} mistake${d.totalMistakes === 1 ? "" : "s"} · +${gained} XP${more ? " · next character…" : ""}`;
         if (more) setTimeout(() => { if (w === writer && writerOpen()) loadWriterChar(writerIdx + 1); }, 1600);
@@ -333,16 +335,118 @@
   }
 
   /* ---------- Header ---------- */
+  const shown = { xp: null, pct: null, rank: null }; // what the header showed last, to animate from
   function renderHeader() {
     const r = rank(S.xp);
     const pct = r.to ? Math.round(((S.xp - r.from) / (r.to - r.from)) * 100) : 100;
+    const gained = shown.xp !== null && S.xp > shown.xp;
+    const fromPct = gained && shown.rank === r.zh ? shown.pct : 0;
+    const fromXp = gained ? shown.xp : S.xp;
     $("#stats").innerHTML = `
       <div class="stat" title="Day streak"><span class="stat-ico flame">火</span><b>${currentStreak()}</b><span class="stat-lbl">day streak</span></div>
       <div class="stat rank" title="${r.to ? (r.to - S.xp) + " XP to " + r.nextName : "Top rank!"}">
         <span class="stat-ico seal">${r.zh}</span>
-        <div class="rank-body"><b>${S.xp} XP</b><span class="stat-lbl">${r.en}</span>
-          <div class="xpbar"><i style="width:${pct}%"></i></div></div>
+        <div class="rank-body"><b><span id="xpNum">${fromXp}</span> XP</b><span class="stat-lbl">${r.en}</span>
+          <div class="xpbar ${gained ? "gain" : ""}"><i style="width:${gained ? fromPct : pct}%"></i></div></div>
       </div>`;
+    Object.assign(shown, { xp: S.xp, pct, rank: r.zh });
+    if (!gained) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const bar = $(".xpbar i"); if (bar) bar.style.width = pct + "%"; }));
+    countUp($("#xpNum"), fromXp, S.xp);
+  }
+  function countUp(el, from, to) {
+    if (!el || reducedMotion()) { if (el) el.textContent = to; return; }
+    const t0 = performance.now(), dur = 700;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Sound effects ---------- */
+  // Small tones synthesized with the Web Audio API: no audio files to download.
+  const sfx = {
+    ctx: null,
+    on: () => S.sound !== false,
+    ac() {
+      if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; this.ctx = new AC(); }
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return this.ctx;
+    },
+    tone(freq, start, dur, type, vol, glideTo) {
+      const c = this.ac(); if (!c) return;
+      const t0 = c.currentTime + start, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    },
+    play(name) {
+      if (!this.on()) return;
+      try {
+        if (name === "right") { this.tone(659.25, 0, 0.22, "triangle", 0.15); this.tone(987.77, 0.1, 0.38, "triangle", 0.13); }
+        else if (name === "wrong") this.tone(233, 0, 0.32, "sine", 0.16, 170);
+        else if (name === "stamp") { this.tone(130, 0, 0.14, "triangle", 0.2, 70); this.tone(1400, 0, 0.03, "square", 0.03); }
+        else if (name === "milestone") {
+          // A soft gong: a low fundamental with fading overtones, then a rising fifth.
+          [[98, 2.6, 0.16], [196, 2.2, 0.08], [293.7, 1.6, 0.05], [587.3, 1.0, 0.03]].forEach(([f, d, v]) => this.tone(f, 0, d, "sine", v));
+          this.tone(523.25, 0.35, 0.6, "triangle", 0.09); this.tone(783.99, 0.55, 0.9, "triangle", 0.08);
+        }
+      } catch (e) { /* audio unavailable */ }
+    }
+  };
+  const soundIcon = () => sfx.on()
+    ? `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>`;
+  const soundBtn = () => `<button class="snd-btn" id="sndBtn" aria-pressed="${sfx.on()}" title="${sfx.on() ? "Sound effects on" : "Sound effects off"}" aria-label="Sound effects">${soundIcon()}</button>`;
+
+  /* ---------- Milestones ---------- */
+  const milestones = [];
+  function queueMilestone(m) {
+    milestones.push(m);
+    if (milestones.length === 1) setTimeout(showMilestone, 1000);
+  }
+  const celebrateOpen = () => $("#celebrate").classList.contains("show");
+  function showMilestone() {
+    const m = milestones[0];
+    if (!m) return;
+    const box = $("#celebrate");
+    const fx = m.kind === "rank" ? `<div class="lanterns" aria-hidden="true">${"<i><b></b></i>".repeat(7)}</div>`
+      : m.kind === "streak" ? `<div class="embers" aria-hidden="true">${"<i></i>".repeat(18)}</div>` : "";
+    box.innerHTML = `${fx}
+      <div class="cel-card" role="dialog" aria-modal="true" aria-labelledby="celTitle">
+        <div class="cel-seal ${m.kind}" aria-hidden="true">${m.zh}</div>
+        <p class="eyebrow">${m.kicker}</p>
+        <h2 id="celTitle">${m.title}</h2>
+        <p class="cel-text">${m.text}</p>
+        <button class="btn primary big" id="celOk">Continue</button>
+      </div>`;
+    box.className = "celebrate show cel-" + m.kind;
+    sfx.play("milestone");
+    $("#celOk").focus({ preventScroll: true });
+    $("#celOk").addEventListener("click", closeMilestone);
+  }
+  function closeMilestone() {
+    const box = $("#celebrate");
+    box.className = "celebrate"; box.innerHTML = "";
+    milestones.shift();
+    if (milestones.length) setTimeout(showMilestone, 350);
+  }
+  // Call with the rank shown before XP changed.
+  function checkRankUp(beforeZh) {
+    const r = rank(S.xp);
+    if (r.zh === beforeZh) return;
+    queueMilestone({
+      kind: "rank", zh: r.zh, kicker: "New rank",
+      title: `You're now a${/^[AEIOU]/.test(r.en) ? "n" : ""} ${r.en}`,
+      text: r.to ? `Keep going: the next rank, ${r.nextName}, is at ${r.to} XP.` : "That's the highest rank there is. 了不起! (Amazing!)"
+    });
   }
 
   /* ---------- Hero: 你好 written with a brush ---------- */
@@ -782,7 +886,7 @@
   }
   function go(k) {
     if (!study || k < 0 || k >= study.items.length) return;
-    study.i = k; study.flipped = false; drawLearn();
+    withTransition(() => { study.i = k; study.flipped = false; drawLearn(); });
   }
 
   /* ---------- Quiz ---------- */
@@ -1166,6 +1270,7 @@
         <a class="back" href="#/" aria-label="Quit practice">✕</a>
         <div class="qbar"><i style="width:${pct}%"></i></div>
         <div class="combo ${quiz.combo >= 2 ? "hot" : ""}" title="Correct in a row">连 ×${quiz.combo}</div>
+        ${soundBtn()}
       </div>
       <div class="quiz-meta">${c.name} · ${lv.name} · Question ${quiz.i + 1} of ${quiz.qs.length}</div>
       <div class="q-card">
@@ -1192,6 +1297,7 @@
       else if (j === k) b.classList.add("wrong");
       else b.classList.add("dim");
     });
+    const before = { rank: rank(S.xp).zh, streak: S.streak, mastered: totalMastered() };
     touchStreak();
     S.answered++;
     todayCounts().q++;
@@ -1231,8 +1337,25 @@
     $("#nextQ").addEventListener("click", nextQuestion);
     $("#nextQ").focus({ preventScroll: true });
     $("#fb").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    if (tts.ok() && !q.autoplay) tts.say(it.hz);
+    sfx.play(ok ? "right" : "wrong");
+    if (newlyMastered) setTimeout(() => sfx.play("stamp"), 260);
+    if (tts.ok() && !q.autoplay) setTimeout(() => tts.say(it.hz), sfx.on() ? 420 : 0);
     if (ok) pulse(btns[k]);
+    checkRankUp(before.rank);
+    if (S.streak !== before.streak && [7, 30, 100].includes(S.streak)) {
+      queueMilestone({
+        kind: "streak", zh: { 7: "七", 30: "三十", 100: "百" }[S.streak], kicker: "Streak",
+        title: `${S.streak} days in a row!`,
+        text: "A little practice every day is the fastest way to learn a language. 坚持! (Keep it up!)"
+      });
+    }
+    if (newlyMastered && before.mastered === 0) {
+      queueMilestone({
+        kind: "first", zh: "熟", kicker: "Your first mastered word",
+        title: `${it.hz} is yours`,
+        text: `You've answered ${esc(it.hz)} (${esc(it.py)}, “${esc(it.en)}”) right three times, so it now carries your seal. Every word after this one gets a seal too.`
+      });
+    }
   }
 
   function pulse(el) { el.animate([{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { duration: 300 }); }
@@ -1298,17 +1421,21 @@
   function confetti() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const box = $("#confetti");
-    const colors = ["var(--red)", "var(--gold)", "var(--jade)", "var(--t3)"];
-    for (let i = 0; i < 70; i++) {
+    // Plum-blossom petals drifting down.
+    const colors = ["#f2b8c6", "#e98aa0", "#fbe3e8", "var(--red)", "var(--gold)"];
+    for (let i = 0; i < 46; i++) {
       const p = document.createElement("i");
+      const size = 8 + Math.random() * 8;
       p.style.left = Math.random() * 100 + "%";
+      p.style.width = size + "px"; p.style.height = size * 0.8 + "px";
       p.style.background = colors[i % colors.length];
-      p.style.animationDelay = Math.random() * 0.6 + "s";
-      p.style.animationDuration = 2 + Math.random() * 1.5 + "s";
-      p.style.transform = `rotate(${rand(360)}deg)`;
+      p.style.animationDelay = Math.random() * 0.8 + "s";
+      p.style.animationDuration = 3 + Math.random() * 2 + "s";
+      p.style.setProperty("--sway", (Math.random() * 120 - 60).toFixed(0) + "px");
+      p.style.setProperty("--spin", (Math.random() * 540 + 180).toFixed(0) + "deg");
       box.appendChild(p);
     }
-    setTimeout(() => { box.innerHTML = ""; }, 4200);
+    setTimeout(() => { box.innerHTML = ""; }, 6200);
   }
 
   /* ---------- Global events ---------- */
@@ -1319,9 +1446,23 @@
     if (w) { e.stopPropagation(); openWriter(w.dataset.write); }
   }, true);
   $("#writer").addEventListener("click", (e) => { if (e.target.id === "writer") closeWriter(); });
+  $("#celebrate").addEventListener("click", (e) => { if (e.target.id === "celebrate") closeMilestone(); });
+  document.addEventListener("click", (e) => {
+    const snd = e.target.closest("#sndBtn");
+    if (snd) {
+      S.sound = !sfx.on(); save({ touch: false });
+      snd.outerHTML = soundBtn();
+      if (sfx.on()) sfx.play("right");
+      return;
+    }
+    // A stop's character on the trail morphs into the next page's title.
+    const node = e.target.closest("a.node");
+    if (node) node.querySelector(".node-glyph").style.viewTransitionName = "page-zh";
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (celebrateOpen()) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); closeMilestone(); } return; }
     if (writerOpen()) { if (e.key === "Escape") closeWriter(); return; }
     const route = location.hash;
     if (route.startsWith("#/quiz") && quiz) {
@@ -1358,6 +1499,11 @@
     renderHeader();
     window.scrollTo({ top: 0 });
   }
-  window.addEventListener("hashchange", route);
+  // Smooth page changes where the browser supports View Transitions.
+  function withTransition(fn) {
+    if (!document.startViewTransition || reducedMotion()) return fn();
+    document.startViewTransition(fn);
+  }
+  window.addEventListener("hashchange", () => withTransition(route));
   route();
 })();
